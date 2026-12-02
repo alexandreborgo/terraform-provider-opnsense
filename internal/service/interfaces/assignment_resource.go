@@ -185,7 +185,7 @@ func (r *assignmentResource) Delete(ctx context.Context, req resource.DeleteRequ
 		return
 	}
 	if tools.StringToBool(current.Lock) {
-		// OPNsense replaces every field on save: send the current values, only unlocked
+		// The API client sends every field: send the current values, only unlocked
 		current.Lock = "0"
 		current.Identifier = ""
 		if err := r.client.Interfaces().UpdateAssignment(ctx, id, current); err != nil {

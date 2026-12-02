@@ -99,8 +99,8 @@ func assignmentResourceSchema() schema.Schema {
 }
 
 // convertAssignmentSchemaToStruct applies the plan on top of current, the assignment read from OPNsense (nil for a new one, which starts from
-// the OPNsense defaults). OPNsense replaces every field on save, so attributes that are unknown in the plan keep the current value instead of
-// being sent empty.
+// the OPNsense defaults). OPNsense saves each posted field, and the API client sends every field (empty ones included), so attributes that are
+// unknown in the plan keep the current value instead of being sent empty.
 func convertAssignmentSchemaToStruct(d *assignmentResourceModel, current *interfaces.Assignment) (*interfaces.Assignment, error) {
 	a := interfaces.Assignment{Enable: "1", BlockPriv: "0", BlockBogons: "0"}
 	if current != nil {
