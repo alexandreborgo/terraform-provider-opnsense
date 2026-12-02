@@ -80,6 +80,19 @@ func (r *assignmentResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 
+	// Check support before assigning: an error after AddAssignment would taint the new interface, and replacing it strips it from firewall rules
+	if assignmentIPConfigured(&data) {
+		defaults, err := r.client.Interfaces().GetAssignment(ctx, "")
+		if err != nil {
+			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read the interface defaults, got error: %s", err))
+			return
+		}
+		if !assignmentIPFieldsSupported(defaults) {
+			resp.Diagnostics.AddError("Unsupported OPNsense version", fmt.Sprintf("Unable to assign %s: its IP configuration requires OPNsense 26.7.6 or later", data.Device.ValueString()))
+			return
+		}
+	}
+
 	assignment, err := convertAssignmentSchemaToStruct(&data, nil)
 	if err != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to convert interface %s, got error: %s", data.Device.ValueString(), err))
@@ -105,10 +118,6 @@ func (r *assignmentResource) Create(ctx context.Context, req resource.CreateRequ
 	resp.Diagnostics.Append(resp.State.Set(ctx, model)...)
 	if addErr != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Interface %s was assigned, but applying it failed: %s", id, addErr))
-		return
-	}
-	if assignmentIPConfigured(&data) && model.IPv4Type.ValueString() == "" && model.IPv6Type.ValueString() == "" {
-		resp.Diagnostics.AddError("Unsupported OPNsense version", fmt.Sprintf("Interface %s was assigned without its IP configuration: it requires OPNsense 26.7.6 or later", id))
 	}
 }
 

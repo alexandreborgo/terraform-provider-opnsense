@@ -101,6 +101,23 @@ func TestAccInterfacesAssignmentResource_IPConfiguration(t *testing.T) {
 					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "block_bogons", "true"),
 				),
 			},
+			// OPNsense drops the address of a non-static type: an address that is not configured is planned as ""
+			{
+				Config: testAccAssignmentIPConfig(`
+  ipv4_type = "dhcp"
+`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "ipv4_type", "dhcp"),
+					resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "ipv4_address", ""),
+				),
+			},
+			{
+				Config: testAccAssignmentIPConfig(`
+  ipv4_type    = "staticv4"
+  ipv4_address = "192.0.2.3/32"
+`),
+				Check: resource.TestCheckResourceAttr("opnsense_interfaces_assignment.test", "ipv4_address", "192.0.2.3/32"),
+			},
 			{
 				Config: testAccAssignmentIPConfig(`
   ipv4_type    = ""

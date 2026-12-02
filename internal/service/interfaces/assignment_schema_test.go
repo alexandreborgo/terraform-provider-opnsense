@@ -102,3 +102,51 @@ func TestConvertAssignmentSchemaToStructKeepsCurrentValues(t *testing.T) {
 		t.Fatalf("expected a copy without identifier, got %+v (current %+v)", a, current)
 	}
 }
+
+func TestAssignmentIPConfiguredBools(t *testing.T) {
+	model := func(enabled, blockPrivate, blockBogons types.Bool) *assignmentResourceModel {
+		return &assignmentResourceModel{
+			IPv4Type: types.StringUnknown(), IPv4Address: types.StringUnknown(), IPv4Gateway: types.StringUnknown(), IPv6Type: types.StringUnknown(),
+			IPv6Address: types.StringUnknown(), IPv6Gateway: types.StringUnknown(), IPv6TrackInterface: types.StringUnknown(),
+			Enabled: enabled, BlockPrivate: blockPrivate, BlockBogons: blockBogons,
+		}
+	}
+	cases := []struct {
+		name string
+		d    *assignmentResourceModel
+		want bool
+	}{
+		{"defaults", model(types.BoolValue(true), types.BoolValue(false), types.BoolValue(false)), false},
+		{"unknown", model(types.BoolUnknown(), types.BoolUnknown(), types.BoolUnknown()), false},
+		{"disabled", model(types.BoolValue(false), types.BoolValue(false), types.BoolValue(false)), true},
+		{"block_private", model(types.BoolValue(true), types.BoolValue(true), types.BoolValue(false)), true},
+		{"block_bogons", model(types.BoolUnknown(), types.BoolUnknown(), types.BoolValue(true)), true},
+	}
+	for _, c := range cases {
+		if got := assignmentIPConfigured(c.d); got != c.want {
+			t.Errorf("%s: expected %v, got %v", c.name, c.want, got)
+		}
+	}
+}
+
+func TestAssignmentValueDropped(t *testing.T) {
+	static := []string{"staticv4"}
+	cases := []struct {
+		name      string
+		config    types.String
+		typeValue types.String
+		want      bool
+	}{
+		{"type changed to dhcp, address not configured", types.StringNull(), types.StringValue("dhcp"), true},
+		{"type changed to none, address not configured", types.StringNull(), types.StringValue(""), true},
+		{"static type, address not configured", types.StringNull(), types.StringValue("staticv4"), false},
+		{"address configured", types.StringValue("192.0.2.1/32"), types.StringValue("dhcp"), false},
+		{"type unknown", types.StringNull(), types.StringUnknown(), false},
+		{"type null", types.StringNull(), types.StringNull(), false},
+	}
+	for _, c := range cases {
+		if got := assignmentValueDropped(c.config, c.typeValue, static); got != c.want {
+			t.Errorf("%s: expected %v, got %v", c.name, c.want, got)
+		}
+	}
+}
